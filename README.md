@@ -1,3 +1,9 @@
+## V3.1 build fix
+
+- Fixed Xcode/ARC rejection when reading deferred Objective-C class pointers.
+- `__dg_nlclslist` is now read as raw `uintptr_t` words and bridged to `Class` entry-by-entry.
+- No change to the OFF/OFF runtime design from V3.
+
 # DualGram Manager — Choco-style V3
 
 Feather build for three separate dylibs:

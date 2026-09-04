@@ -85,22 +85,30 @@ static void IKRunDeferredClassLoad(Class cls, NSSet *deferred, NSMutableSet *don
     [done addObject:key];
 }
 
+static inline Class IKClassFromRawWord(uintptr_t raw) {
+    if (!raw) return Nil;
+    // Under ARC, converting an integer address directly to Class * is illegal.
+    // Read the section as raw pointer-sized words and bridge each entry to Class.
+    return (__bridge Class)((void *)raw);
+}
+
 static BOOL IKRunDeferredObjCLoads(const struct mach_header_64 *mh, intptr_t slide) {
     const struct section_64 *sec = IKFindSection(mh, "__dg_nlclslist");
     if (!sec || sec->size == 0) return NO;
 
-    Class __unsafe_unretained *classes = (Class __unsafe_unretained *)(sec->addr + slide);
+    const uintptr_t *classWords = (const uintptr_t *)(uintptr_t)(sec->addr + slide);
     size_t count = (size_t)(sec->size / sizeof(uintptr_t));
     NSMutableSet *deferred = [NSMutableSet setWithCapacity:count];
     NSMutableSet *done = [NSMutableSet setWithCapacity:count];
     for (size_t i = 0; i < count; i++) {
-        Class cls = classes[i];
+        Class cls = IKClassFromRawWord(classWords[i]);
         if (cls) [deferred addObject:[NSValue valueWithPointer:(__bridge const void *)cls]];
     }
 
     NSLog(@"[DualGram] Running %zu deferred Objective-C +load classes", count);
     for (size_t i = 0; i < count; i++) {
-        IKRunDeferredClassLoad(classes[i], deferred, done);
+        Class cls = IKClassFromRawWord(classWords[i]);
+        IKRunDeferredClassLoad(cls, deferred, done);
     }
     return YES;
 }
